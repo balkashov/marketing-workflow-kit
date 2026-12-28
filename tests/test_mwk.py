@@ -1,0 +1,85 @@
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from mwk import report, utm
+from mwk.cli import main
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
+
+
+class Numbers(unittest.TestCase):
+    def test_formats(self):
+        for text, want in {"1234.5": 1234.5, "1,234.50": 1234.5, "1 234,50": 1234.5,
+                           "1.234,50": 1234.5, "1\u00a0234": 1234, "12,000": 12000,
+                           "0,123": 0.123, "0": 0, "": None, "—": None}.items():
+            self.assertEqual(report.parse_number(text), want, text)
+
+    def test_garbage(self):
+        with self.assertRaises(ValueError):
+            report.parse_number("abc")
+
+
+class Report(unittest.TestCase):
+    def test_english(self):
+        rows, currency = report.summarize([EXAMPLES / "meta_export_en.csv"])
+        self.assertEqual(currency, "USD")
+        self.assertEqual(len(rows), 2)  # totals row dropped
+        self.assertEqual((rows[0]["spend"], rows[0]["cost_per_result"], rows[0]["ctr_link_%"], rows[0]["cpm"]),
+                         (150, 5, 1.3, 7.5))
+
+    def test_russian(self):
+        rows, currency = report.summarize([EXAMPLES / "meta_export_ru.csv"])
+        self.assertEqual(currency, "KZT")
+        self.assertEqual(rows[0]["cost_per_result"], 1900.02)
+        self.assertIsNone(rows[1]["cost_per_result"])
+
+    def test_mixed_currency(self):
+        with self.assertRaises(ValueError):
+            report.summarize(sorted(EXAMPLES.glob("*.csv")))
+
+    def test_missing_level(self):
+        with self.assertRaises(ValueError):
+            report.summarize([EXAMPLES / "meta_export_ru.csv"], "ad")
+
+    def test_result_types_stay_apart(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            p.write_text("Campaign name,Results,Result type,Amount spent (USD)\nA,1,leads,5\nA,9,clicks,5\n")
+            self.assertEqual(len(report.summarize([p])[0]), 2)
+
+
+class Utm(unittest.TestCase):
+    def test_build(self):
+        self.assertEqual(
+            utm.build("https://example.com/p?id=1&utm_source=old#top", "Meta", "paid social", "Spring Sale"),
+            "https://example.com/p?id=1&utm_source=meta&utm_medium=paid_social&utm_campaign=spring_sale#top")
+
+    def test_macro(self):
+        url = utm.build("https://example.com", "meta", "cpc", "{{campaign.name}}")
+        self.assertIn("utm_campaign={{campaign.name}}", url)
+        self.assertEqual(utm.check(url), [])
+
+    def test_check(self):
+        text = " ".join(utm.check("https://example.com/?utm_source=Meta&utm_medium="))
+        for part in ("uppercase", "utm_medium is empty", "utm_campaign is missing"):
+            self.assertIn(part, text)
+        self.assertIn("after '#'", " ".join(utm.check("https://example.com/#x?utm_source=a")))
+
+    def test_bad_url(self):
+        with self.assertRaises(ValueError):
+            utm.build("example.com", "a", "b", "c")
+
+
+class Cli(unittest.TestCase):
+    def test_exit_codes(self):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["report", str(EXAMPLES / "meta_export_en.csv")]), 0)
+            self.assertEqual(main(["utm-check", "https://example.com"]), 1)
+            self.assertEqual(main(["report", "missing.csv"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

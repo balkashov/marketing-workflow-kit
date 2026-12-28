@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marketing-workflow-kit"
+version = "0.1.0"
+description = "Clean Meta Ads CSV exports (English and Russian) and build or check UTM links from the command line."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+authors = [{ name = "balkashov" }]
+keywords = ["meta-ads", "facebook-ads", "utm", "csv", "marketing"]
+
+[project.urls]
+Repository = "https://github.com/balkashov/marketing-workflow-kit"
+
+[project.scripts]
+mwk = "mwk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
