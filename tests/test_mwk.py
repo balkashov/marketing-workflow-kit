@@ -36,6 +36,19 @@ class Report(unittest.TestCase):
         self.assertEqual(rows[0]["cost_per_result"], 1900.02)
         self.assertIsNone(rows[1]["cost_per_result"])
 
+    def test_russian_daily_ad_export(self):
+        # Column set documented at help.scananalytics.ru for a manual export.
+        head = ("Дата рекламы,Название аккаунта,Идентификатор аккаунта,Название кампании,"
+                "Идентификатор кампании,Название группы объявлений,Идентификатор группы объявлений,"
+                "Название объявления,ID рекламы,Сумма затрат (USD),Показы,Клики по ссылке\n")
+        day = "2026-12-0{},Acc,1,Кампания,2,Группа,3,Объявление,4,{},1000,20\n"
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            p.write_text(head + day.format(1, "3.50") + day.format(2, "4.50"), encoding="utf-8")
+            rows, currency = report.summarize([p], "ad")
+        self.assertEqual((len(rows), currency, rows[0]["ad"], rows[0]["spend"], rows[0]["cpm"]),
+                         (1, "USD", "Объявление", 8, 4))
+
     def test_mixed_currency(self):
         with self.assertRaises(ValueError):
             report.summarize(sorted(EXAMPLES.glob("*.csv")))
