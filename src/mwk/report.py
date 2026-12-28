@@ -35,6 +35,11 @@ def parse_number(text):
         raise ValueError(f"cannot read number: {text!r}") from None
 
 
+def _result_type(text):
+    """actions:onsite_conversion.messaging_... -> messaging_..."""
+    return re.sub(r"^(actions:)?(onsite_conversion\.)?", "", text)
+
+
 def _header(name):
     name = re.sub(r"\s+", " ", name.strip().lower())
     spend = SPEND.match(name)
@@ -84,8 +89,10 @@ def summarize(paths, level="campaign"):
         for row in rows:
             if not row[level]:  # Ads Manager's own totals row has no name
                 continue
+            if not any(row.get(k) for k in SUMS):  # nothing was delivered in this period
+                continue
             names = tuple(row.get(n, "") for n in LEVELS[: LEVELS.index(level) + 1])
-            total = groups.setdefault(names + (row.get("result_type", ""),), dict.fromkeys(SUMS))
+            total = groups.setdefault(names + (_result_type(row.get("result_type", "")),), dict.fromkeys(SUMS))
             for key in SUMS:
                 if row.get(key) is not None:
                     total[key] = (total[key] or 0) + row[key]

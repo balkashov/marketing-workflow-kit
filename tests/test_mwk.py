@@ -49,6 +49,23 @@ class Report(unittest.TestCase):
         self.assertEqual((len(rows), currency, rows[0]["ad"], rows[0]["spend"], rows[0]["cpm"]),
                          (1, "USD", "Объявление", 8, 4))
 
+    def test_russian_campaign_export(self):
+        # Header copied from a real Ads Manager export (December 2026); the data is made up.
+        head = ('"Дата начала отчетности","Окончание отчетности","Название кампании","Показ кампании",'
+                '"Настройка атрибуции",Результат,"Индикатор результата",Охват,Частота,"Цена за результаты",'
+                '"Бюджет группы объявлений","Тип бюджета группы объявлений","Потраченная сумма (USD)",Конец,'
+                'Показы,"CPM (цена за 1 000 показов) (USD)","Клики по ссылке",shop_clicks\n')
+        kind = "actions:onsite_conversion.messaging_conversation_started_7d"
+        rows = (f"2026-12-01,2026-12-27,Пример,active,x,10,{kind},900,1.1,2,5,Дневной,20.00,Текущие,1000,20,15,\n"
+                "2026-12-01,2026-12-27,Архив,archived,x,,,0,0,,5,0,0,2026-12-07,0,0,,\n")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            p.write_text(head + rows, encoding="utf-8")
+            got, currency = report.summarize([p])
+        self.assertEqual([r["campaign"] for r in got], ["Пример"])
+        self.assertEqual((got[0]["result_type"], got[0]["cost_per_result"], got[0]["cpm"], currency),
+                         ("messaging_conversation_started_7d", 2, 20, "USD"))
+
     def test_mixed_currency(self):
         with self.assertRaises(ValueError):
             report.summarize(sorted(EXAMPLES.glob("*.csv")))

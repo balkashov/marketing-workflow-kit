@@ -29,6 +29,7 @@ For `examples/meta_export_en.csv`:
 - Reads `1,234.50`, `1 234,50` and `1.234,50`. A lone `1,234` is read as 1234.
 - Recalculates cost per result, CTR and CPM from totals instead of averaging them.
 - Keeps different result types apart, drops the totals row and refuses to add up different currencies.
+- Skips campaigns that had no delivery in the period.
 - Leaves reach out, because reach cannot be added across rows.
 
 Export the CSV without breakdowns that overlap, or spend will be counted twice.
